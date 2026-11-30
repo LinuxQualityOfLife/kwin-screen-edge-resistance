@@ -9,7 +9,7 @@
 namespace KWin
 {
 
-class BottomEdgePressure
+class EdgePressure
 {
 public:
     void reset()
@@ -18,9 +18,9 @@ public:
         m_distance = 0;
     }
 
-    bool push(double downward, std::chrono::microseconds time, int barrier)
+    bool push(double outward, std::chrono::microseconds time, int barrier)
     {
-        if (downward < 0) {
+        if (outward < 0) {
             reset();
             return false;
         }
@@ -36,7 +36,7 @@ public:
         // Use the same decay as the barrier between outputs.
         const auto elapsed = std::chrono::duration<double>(time - *m_previousTime).count();
         m_previousTime = time;
-        m_distance = std::max(0.0, m_distance + downward - barrier * elapsed / 10.0);
+        m_distance = std::max(0.0, m_distance + outward - barrier * elapsed / 10.0);
         if (m_distance <= barrier) {
             return false;
         }

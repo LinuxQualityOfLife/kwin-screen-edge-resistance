@@ -1,33 +1,35 @@
-# KWin Bottom Edge Resistance
+# KWin Screen Edge Resistance
 
-A per-user KWin effect for Plasma 6 on Wayland. Reach the bottom edge and keep moving downward to open **Present Windows (All Desktops)**. The effect uses KWin’s **Edge barrier** distance and pressure decay. It leaves the official KWin package installed.
+A per-user KWin effect for Plasma 6 on Wayland. It adds optional pointer resistance to KDE’s existing screen-edge actions and auto-hide panels while keeping the official KWin package installed.
+
+## Use
+
+1. In **System Settings → Screen Edges**, assign actions to the edges and corners you want. Set **Edge barrier** to a positive distance, such as **100 px**.
+2. In **System Settings → Desktop Effects**, enable **Screen Edge Resistance**, then open its **Configure** dialog.
+3. Set **Push distance** to the resistance you want. **Use Screen Edges setting** follows KDE’s **Edge barrier** distance. A custom value affects only the checked actions and panels.
+4. Select the edges and corners that should require a push for their assigned action. Under **Auto-hide panels and taskbars**, select the sides whose panels should also require a push. Click **Apply**.
+
+For a panel, choose **Auto hide** in that panel’s own settings. The effect uses KDE’s pointer-triggered panel reveal. A panel that is already visible behaves normally. Unchecked edges keep KDE’s original activation behavior. KDE’s **Touch Screen** gestures and monitor-crossing resistance are independent.
+
+If you used the original bottom-only add-on, restore your bottom edge assignment in **Screen Edges**. Bottom action resistance is enabled by default when the effect is enabled. The other action and panel checkboxes default to off.
 
 ## Install
 
-Build against the development files for the version of KWin installed on your system. Common build prerequisites:
+Build against the development files for your installed version of KWin. Common build prerequisites:
 
 | Distribution | Packages |
 | --- | --- |
-| Arch / CachyOS | `base-devel cmake extra-cmake-modules vulkan-headers` and the installed `kwin` package |
-| Fedora | `gcc-c++ cmake extra-cmake-modules kwin-devel vulkan-headers` |
-| Debian | `g++ cmake extra-cmake-modules kwin-dev libvulkan-dev` |
+| Arch / CachyOS | `base-devel cmake extra-cmake-modules kcmutils vulkan-headers` and the installed `kwin` package |
+| Fedora | `gcc-c++ cmake extra-cmake-modules kwin-devel kf6-kcmutils-devel vulkan-headers` |
+| Debian | `g++ cmake extra-cmake-modules kwin-dev libkf6kcmutils-dev libvulkan-dev` |
 
-Depending on your distribution, the KWin development package may require additional Qt and KDE Frameworks development packages. The installer uses CMake’s KWin package configuration and does not need root.
+Depending on your distribution, the KWin development package may require additional Qt and KDE Frameworks development packages.
 
 ```sh
 ./install.sh
 ```
 
-Log out and back in so Plasma can find the add-on. Rebuild it after a KWin upgrade so the effect matches the new KWin version.
-
-## Enable
-
-1. In **System Settings → Screen Edges**, set the middle bottom edge to **No Action** and set **Edge barrier** to a positive distance, such as **100 px**.
-2. In **System Settings → Desktop Effects**, search for **Bottom Edge Resistance**, tick it, and click **Apply**. Keep the built-in **Present Windows** effect enabled.
-
-The add-on provides the bottom-edge action independently. The stock edge assignment would otherwise still open it on contact. Bottom corners, monitor crossings, mouse buttons, and touch gestures remain handled by KWin.
-
-Disable the effect using the same Desktop Effects checkbox. To remove the files, run `./install.sh --uninstall` and log out and back in.
+Log out and back in so Plasma can find the add-on. Rebuild it after a KWin upgrade. To remove the add-on, run `./install.sh --uninstall` and log out and back in.
 
 ## Development
 

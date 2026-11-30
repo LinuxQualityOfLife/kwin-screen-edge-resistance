@@ -9,8 +9,9 @@ prefix="$data_dir/kwin-bottom-edge-resistance"
 env_file="$config_dir/plasma-workspace/env/bottom-edge-resistance.sh"
 
 if [[ ${1:-} == --uninstall ]]; then
-    rm -f -- "$prefix/qt-plugins/kwin/effects/plugins/bottomedgeresistance.so" "$env_file"
-    printf 'Log out and back in to unload Bottom Edge Resistance.\n'
+    rm -f -- "$prefix/qt-plugins/kwin/effects/plugins/bottomedgeresistance.so" \
+        "$prefix/qt-plugins/kwin/effects/configs/edgepressureconfig.so" "$env_file"
+    printf 'Log out and back in to unload Screen Edge Resistance.\n'
     exit 0
 fi
 
@@ -31,4 +32,4 @@ esac
 unset edge_plugin_dir
 PLASMA_ENV
 
-printf 'Log out and back in, then enable Bottom Edge Resistance in System Settings → Desktop Effects.\n'
+printf 'Log out and back in, then enable Screen Edge Resistance in System Settings → Desktop Effects.\n'

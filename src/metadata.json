@@ -1,10 +1,11 @@
 {
   "KPlugin": {
-    "Name": "Bottom Edge Resistance",
-    "Description": "Push down at the bottom edge to open Present Windows (All Desktops)",
+    "Name": "Screen Edge Resistance",
+    "Description": "Require a deliberate push for selected screen edge actions and auto-hide panels",
     "Category": "Accessibility",
     "Icon": "preferences-desktop-virtual",
     "EnabledByDefault": false,
     "License": "GPL-2.0-or-later"
-  }
+  },
+  "X-KDE-ConfigModule": "edgepressureconfig"
 }
