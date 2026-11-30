@@ -1,0 +1,237 @@
+diff --git a/src/bottomedgepressure.h b/src/bottomedgepressure.h
+new file mode 100644
+index 0000000..ffaeebd
+--- /dev/null
++++ b/src/bottomedgepressure.h
+@@ -0,0 +1,54 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#pragma once
++
++#include <algorithm>
++#include <chrono>
++#include <optional>
++
++namespace KWin
++{
++
++class BottomEdgePressure
++{
++public:
++    void reset()
++    {
++        m_previousTime.reset();
++        m_distance = 0;
++    }
++
++    bool push(double downward, std::chrono::microseconds time, int barrier)
++    {
++        if (downward < 0) {
++            reset();
++            return false;
++        }
++
++        // The motion that first reaches the edge establishes contact.
++        if (!m_previousTime || time < *m_previousTime || barrier != m_barrier) {
++            m_previousTime = time;
++            m_barrier = barrier;
++            m_distance = 0;
++            return false;
++        }
++
++        // Use the same decay as the barrier between outputs.
++        const auto elapsed = std::chrono::duration<double>(time - *m_previousTime).count();
++        m_previousTime = time;
++        m_distance = std::max(0.0, m_distance + downward - barrier * elapsed / 10.0);
++        if (m_distance <= barrier) {
++            return false;
++        }
++
++        m_distance = 0;
++        return true;
++    }
++
++private:
++    std::optional<std::chrono::microseconds> m_previousTime;
++    double m_distance = 0;
++    int m_barrier = 0;
++};
++
++}
+diff --git a/src/input.cpp b/src/input.cpp
+index c0faee3..dd2ac3d 100644
+--- a/src/input.cpp
++++ b/src/input.cpp
+@@ -1854,7 +1854,7 @@ public:
+     }
+     bool pointerMotion(PointerMotionEvent *event) override
+     {
+-        workspace()->screenEdges()->isEntered(event->position, event->timestamp);
++        workspace()->screenEdges()->isEntered(event->position, event->timestamp, event->delta, event->warp);
+         // always forward
+         return false;
+     }
+diff --git a/src/kcms/screenedges/kwinscreenedgesettings.kcfg b/src/kcms/screenedges/kwinscreenedgesettings.kcfg
+index 317d653..77e3077 100644
+--- a/src/kcms/screenedges/kwinscreenedgesettings.kcfg
++++ b/src/kcms/screenedges/kwinscreenedgesettings.kcfg
+@@ -78,6 +78,9 @@
+         </entry>
+     </group>
+     <group name="ScreenEdges">
++        <entry name="BottomEdgeResistance" type="Bool">
++            <default>false</default>
++        </entry>
+         <entry name="RemainActiveOnFullscreen" type="Bool">
+             <default>false</default>
+         </entry>
+diff --git a/src/kcms/screenedges/main.ui b/src/kcms/screenedges/main.ui
+index 67bf4ca..aa2e559 100644
+--- a/src/kcms/screenedges/main.ui
++++ b/src/kcms/screenedges/main.ui
+@@ -319,6 +319,16 @@
+        </property>
+       </widget>
+      </item>
++     <item row="10" column="1">
++      <widget class="QCheckBox" name="kcfg_BottomEdgeResistance">
++       <property name="text">
++        <string>Require a push at the bottom edge</string>
++       </property>
++       <property name="toolTip">
++        <string comment="@info:tooltip">Keep moving the pointer down past the bottom edge to trigger its action. Uses the Edge barrier distance above.</string>
++       </property>
++      </widget>
++     </item>
+     </layout>
+    </item>
+    <item>
+diff --git a/src/screenedge.cpp b/src/screenedge.cpp
+index 522577e..11b6b3a 100644
+--- a/src/screenedge.cpp
++++ b/src/screenedge.cpp
+@@ -234,6 +234,11 @@ void Edge::unreserve(QObject *object)
+     }
+ }
+ 
++bool Edge::hasPointerAction() const
++{
++    return m_action != ElectricActionNone || !m_callBacks.isEmpty();
++}
++
+ bool Edge::activatesForPointer() const
+ {
+     if (input()->pointer()->isConstrained()) {
+@@ -842,6 +847,10 @@ void ScreenEdges::reconfigure()
+         return;
+     }
+     KConfigGroup screenEdgesConfig = m_config->group(QStringLiteral("ScreenEdges"));
++    m_bottomEdgeResistance = screenEdgesConfig.readEntry("BottomEdgeResistance", false);
++    for (const auto &edge : m_edges) {
++        edge->m_bottomEdgePressure.reset();
++    }
+     setRemainActiveOnFullscreen(screenEdgesConfig.readEntry("RemainActiveOnFullscreen", false));
+ 
+     // TODO: migrate settings to a group ScreenEdges
+@@ -1460,15 +1469,17 @@ bool ScreenEdges::inApproachGeometry(const QPoint &pos) const
+     return false;
+ }
+ 
+-bool ScreenEdges::isEntered(const QPointF &pos, std::chrono::microseconds timestamp)
++bool ScreenEdges::isEntered(const QPointF &pos, std::chrono::microseconds timestamp, const QPointF &delta, bool warp)
+ {
+-    bool activated = false;
++    const int barrier = m_bottomEdgeResistance ? options->edgeBarrier() : 0;
+     bool activatedForClient = false;
+     for (const auto &edge : m_edges) {
+         if (!edge->isReserved() || edge->isBlocked()) {
++            edge->m_bottomEdgePressure.reset();
+             continue;
+         }
+         if (!edge->activatesForPointer()) {
++            edge->m_bottomEdgePressure.reset();
+             if (edge->isApproaching()) {
+                 edge->stopApproaching();
+             }
+@@ -1491,8 +1502,24 @@ bool ScreenEdges::isEntered(const QPointF &pos, std::chrono::microseconds timest
+                 edge->stopApproaching();
+             }
+         }
+-        // always send event to all edges so that they can update their state
+-        if (edge->check(pos.toPoint(), timestamp)) {
++        const bool pressureRequired = barrier > 0 && edge->border() == ElectricBottom
++            && !edge->client() && edge->hasPointerAction()
++            && !workspace()->moveResizeWindow() && !isDesktopSwitching();
++        const auto point = pos.toPoint();
++        bool pushed = false;
++        if (pressureRequired && edge->triggersFor(point)) {
++            if (warp || delta.isNull()) {
++                edge->m_bottomEdgePressure.reset();
++                continue;
++            }
++            pushed = edge->m_bottomEdgePressure.push(delta.y(), timestamp, barrier);
++            if (!pushed) {
++                continue;
++            }
++        } else {
++            edge->m_bottomEdgePressure.reset();
++        }
++        if (edge->check(point, timestamp, pushed)) {
+             if (edge->client()) {
+                 activatedForClient = true;
+             }
+@@ -1505,7 +1532,7 @@ bool ScreenEdges::isEntered(const QPointF &pos, std::chrono::microseconds timest
+             }
+         }
+     }
+-    return activated;
++    return false;
+ }
+ 
+ #if KWIN_BUILD_X11
+diff --git a/src/screenedge.h b/src/screenedge.h
+index 66e2f67..a35c5ee 100644
+--- a/src/screenedge.h
++++ b/src/screenedge.h
+@@ -18,6 +18,7 @@
+ 
+ #pragma once
+ // KWin
++#include "bottomedgepressure.h"
+ #include "effect/globals.h"
+ // KDE includes
+ #include <KSharedConfig>
+@@ -90,6 +91,7 @@ public:
+     void setTouchAction(ElectricBorderAction action);
+ 
+     bool activatesForPointer() const;
++    bool hasPointerAction() const;
+     bool activatesForTouchGesture() const;
+ 
+ #if KWIN_BUILD_X11
+@@ -164,6 +166,8 @@ private:
+     std::optional<std::chrono::microseconds> m_lastTrigger = std::nullopt;
+     std::optional<std::chrono::microseconds> m_lastReset = std::nullopt;
+     QPoint m_triggeredPoint;
++    friend class ScreenEdges;
++    BottomEdgePressure m_bottomEdgePressure;
+     QHash<QObject *, QByteArray> m_callBacks;
+     bool m_approaching;
+     int m_lastApproachingFactor;
+@@ -331,7 +335,7 @@ public:
+      * to do this if an effect input window is active.
+      */
+     void ensureOnTop();
+-    bool isEntered(const QPointF &pos, std::chrono::microseconds timestamp);
++    bool isEntered(const QPointF &pos, std::chrono::microseconds timestamp, const QPointF &delta, bool warp);
+ 
+ #if KWIN_BUILD_X11
+     /**
+@@ -437,6 +441,7 @@ private:
+     int m_cornerOffset;
+     GestureRecognizer *m_gestureRecognizer;
+     bool m_remainActiveOnFullscreen = false;
++    bool m_bottomEdgeResistance = false;
+ };
+ 
+ /**********************************************************
