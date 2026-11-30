@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+cmake_minimum_required(VERSION 3.24)
+project(BottomEdgeResistance VERSION 1.0.0 LANGUAGES CXX)
+
+find_package(Qt6 REQUIRED COMPONENTS DBus Quick Widgets)
+find_package(KWin 6.3 REQUIRED)
+
+set(CMAKE_AUTOMOC ON)
+add_library(bottomedgeresistance MODULE src/bottomedgeresistance.cpp)
+target_compile_features(bottomedgeresistance PRIVATE cxx_std_20)
+target_link_libraries(bottomedgeresistance PRIVATE KWin::kwin)
+set_target_properties(bottomedgeresistance PROPERTIES PREFIX "" INSTALL_RPATH "")
+install(TARGETS bottomedgeresistance DESTINATION qt-plugins/kwin/effects/plugins)

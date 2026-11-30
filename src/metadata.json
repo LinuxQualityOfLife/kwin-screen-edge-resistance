@@ -1,0 +1,10 @@
+{
+  "KPlugin": {
+    "Name": "Bottom Edge Resistance",
+    "Description": "Push down at the bottom edge to open Present Windows (All Desktops)",
+    "Category": "Accessibility",
+    "Icon": "preferences-desktop-virtual",
+    "EnabledByDefault": false,
+    "License": "GPL-2.0-or-later"
+  }
+}
