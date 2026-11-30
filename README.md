@@ -29,7 +29,9 @@ Depending on your distribution, the KWin development package may require additio
 ./install.sh
 ```
 
-Log out and back in so Plasma can find the add-on. Rebuild it after a KWin upgrade. To remove the add-on, run `./install.sh --uninstall` and log out and back in.
+**Save your work before logging out.** Logging out closes your open apps, and unsaved work can be lost.
+
+Log out and back in so Plasma can find the add-on. Rebuild it after a KWin upgrade. To remove the add-on, run `./install.sh --uninstall`, save your work, then log out and back in.
 
 ## Development
 
