@@ -15,19 +15,15 @@ If you used the original bottom-only add-on, restore your bottom edge assignment
 
 ## Install
 
-Build against the development files for your installed version of KWin. Common build prerequisites:
-
-| Distribution | Packages |
-| --- | --- |
-| Arch / CachyOS | `base-devel cmake extra-cmake-modules kcmutils vulkan-headers` and the installed `kwin` package |
-| Fedora | `gcc-c++ cmake extra-cmake-modules kwin-devel kf6-kcmutils-devel vulkan-headers` |
-| Debian | `g++ cmake extra-cmake-modules kwin-dev libkf6kcmutils-dev libvulkan-dev` |
-
-Depending on your distribution, the KWin development package may require additional Qt and KDE Frameworks development packages.
+Run the installer from the repository directory as your desktop user.
 
 ```sh
 ./install.sh
 ```
+
+On Fedora, Arch/CachyOS, and Debian, the installer checks for missing build dependencies and installs them through the system package manager. Approve the package-manager prompt if one appears. On Arch and CachyOS, the installed KWin package provides the KWin development files.
+
+For a custom development environment with the build dependencies already in place, use `./install.sh --skip-dependencies`. You can pass CMake options after that flag.
 
 **Save your work before logging out.** Logging out closes your open apps, and unsaved work can be lost.
 

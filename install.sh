@@ -16,6 +16,19 @@ if [[ ${1:-} == --uninstall ]]; then
     exit 0
 fi
 
+if (( EUID == 0 )); then
+    printf 'Run ./install.sh as your desktop user. The installer uses sudo for system packages when needed.\n' >&2
+    exit 1
+fi
+
+if [[ ${1:-} == --skip-dependencies ]]; then
+    shift
+else
+    . "$project_dir/dependencies.sh"
+    distro=$(detect_distribution)
+    ensure_build_dependencies "$distro"
+fi
+
 build_dir=$(mktemp -d)
 trap 'rm -rf -- "$build_dir"' EXIT
 cmake -S "$project_dir" -B "$build_dir" -DCMAKE_BUILD_TYPE=Release "$@" -DCMAKE_INSTALL_PREFIX="$prefix"
